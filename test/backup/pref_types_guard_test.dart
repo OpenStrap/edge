@@ -22,6 +22,7 @@ const _dynamicReads = <String, List<String>>{
   'health_import_state.dart|what.key|int': [
     'health_import_profile_at', 'health_import_workouts_at',
   ],
+  'derivation_engine.dart|key|bool': ['sleep_hmm_stages', 'sleep_stages_v2'],
   'device_alerts.dart|key|int': [
     'device_alerts.last_charge_event_ts', 'device_alerts.last_charge_wall_sec',
     'device_alerts.charge_shown_day', 'notif_battery_pct',

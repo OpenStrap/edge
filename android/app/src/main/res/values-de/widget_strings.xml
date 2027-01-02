@@ -22,4 +22,6 @@
     <string name="widget_battery_last_known">zuletzt bekannt</string>
     <string name="widget_nodata_title">Keine aktuellen Daten</string>
     <string name="widget_nodata_body">Öffne OpenStrap und synchronisiere dein Band.</string>
+    <string name="tracking_notification_text">Dein Band wird synchronisiert</string>
+    <string name="tracking_channel_description">Synchronisiert dein Band im Hintergrund</string>
 </resources>

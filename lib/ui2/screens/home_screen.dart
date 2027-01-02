@@ -103,6 +103,7 @@ import '../skeleton/async_section.dart';
 import '../guides/help_entry.dart';
 import '../yearwrap/wrap_entry.dart';
 import 'ai_briefing.dart' show AiBriefingScreen;
+import 'cycle_rows.dart' show CycleHomeRow, cycleOn;
 import 'day_timeline.dart' show DayTimelineScreen;
 import 'health_screen.dart' show skinTempText;
 import 'log_sheet.dart' show logRow;
@@ -110,6 +111,7 @@ import 'metric_detail.dart';
 import 'readiness_detail.dart';
 import 'sleep_detail.dart';
 import 'sleep_live_tap.dart' show SleepLiveTap;
+import 'stress_screen.dart' show ActiveStressCard;
 
 // ═══════════════════ shared plumbing ═══════════════════
 
@@ -3800,7 +3802,10 @@ class _HomeScreenState extends State<HomeScreen>
               ),
 
         const SizedBox(height: S.x3),
+        // Not const, see there.
+        if (isToday) ActiveStressCard(),
       ],
+      if (isToday && cycleOn(c)) const Fast(child: CycleHomeRow()),
       if (!bare) ...[
         const _RecoveryStallCard(),
         const YearWrapCard(),

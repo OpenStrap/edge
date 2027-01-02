@@ -186,7 +186,11 @@ List<BreathPattern> patternsFor(double? yours, [AppLocalizations? l]) {
 }
 
 class CalmBreathing extends StatefulWidget {
-  const CalmBreathing({super.key});
+  const CalmBreathing({super.key, this.pattern, this.minutes});
+
+  /// Key and length to open on, for a door that names them. Null: the usual.
+  final String? pattern;
+  final int? minutes;
 
   @override
   State<CalmBreathing> createState() => _CalmBreathingState();
@@ -206,7 +210,7 @@ class _CalmBreathingState extends State<CalmBreathing>
 
   final _elapsed = ValueNotifier(Duration.zero);
   BreathPattern _pattern = kBreathPatterns.first;
-  int _minutes = 5;
+  late int _minutes = widget.minutes ?? 5;
   BreathPhaseKind? _lastPhase;
   bool _running = false;
   bool _finished = false;
@@ -311,7 +315,9 @@ class _CalmBreathingState extends State<CalmBreathing>
     _paceRead = true;
     final l = AppLocalizations.of(context);
     final yours = agreedPace(_app?.user?[kPaceWinsKey]);
-    _pattern = yours != null ? paceAt(yours, l) : localizedBreathPatterns(l).first;
+    _pattern = patternsFor(yours, l).firstWhere(
+        (p) => p.key == widget.pattern,
+        orElse: () => patternsFor(yours, l).first);
   }
 
   @override
@@ -649,6 +655,7 @@ class _CalmBreathingState extends State<CalmBreathing>
                       : _Setup(
                           pattern: _pattern,
                           minutes: _minutes,
+                          asked: widget.minutes,
                           windows: _windows,
                           effect: _effect,
                           onPattern: (v) => setState(() => _pattern = v),
@@ -698,6 +705,7 @@ class _Setup extends StatelessWidget {
   const _Setup({
     required this.pattern,
     required this.minutes,
+    this.asked,
     required this.windows,
     required this.effect,
     required this.onPattern,
@@ -708,6 +716,9 @@ class _Setup extends StatelessWidget {
 
   final BreathPattern pattern;
   final int minutes;
+
+  /// The length this screen was opened on, offered with the usual ones.
+  final int? asked;
   final bool windows;
   final BreathingEffect? effect;
   final ValueChanged<BreathPattern> onPattern;
@@ -722,6 +733,7 @@ class _Setup extends StatelessWidget {
     final user = c.select<AppState, Map?>((a) => a.user);
     final connected = c.select<AppState, bool>((a) => a.isConnected);
     final yours = agreedPace(user?[kPaceWinsKey]);
+    final options = {..._minuteOptions, ?asked}.toList()..sort();
     return ListView(
       children: [
         const SizedBox(height: S.x4),
@@ -799,7 +811,7 @@ class _Setup extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  for (final m in _minuteOptions) ...[
+                  for (final m in options) ...[
                     Expanded(
                       child: Semantics(
                         selected: m == minutes,
@@ -825,7 +837,7 @@ class _Setup extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (m != _minuteOptions.last) const SizedBox(width: S.x3),
+                    if (m != options.last) const SizedBox(width: S.x3),
                   ],
                 ],
               ),

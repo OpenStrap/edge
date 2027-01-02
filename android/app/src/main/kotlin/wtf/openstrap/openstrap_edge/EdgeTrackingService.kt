@@ -186,7 +186,6 @@ class EdgeTrackingService : Service() {
     override fun onCreate() {
         super.onCreate()
         running = true
-        createChannel()
     }
 
     override fun onDestroy() {
@@ -198,6 +197,9 @@ class EdgeTrackingService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // On every start, not in onCreate: creating it again is how Android takes
+        // the description in a newly chosen language.
+        createChannel()
         val notif = buildNotification()
         // Tri-state (see [locationSessionActive]): only an intent that actually
         // carries the extra may change the mode. A bare start() from CDM /
@@ -283,7 +285,8 @@ class EdgeTrackingService : Service() {
                 "Edge Tracking",
                 NotificationManager.IMPORTANCE_LOW,
             )
-            ch.description = "Keeps your strap syncing in the background"
+            ch.description = StrapWidgets.localized(this)
+                .getString(R.string.tracking_channel_description)
             ch.setShowBadge(false)
             (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
                 .createNotificationChannel(ch)
@@ -293,7 +296,7 @@ class EdgeTrackingService : Service() {
     private fun buildNotification(): Notification {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Edge Tracking")
-            .setContentText("Keeping your strap in sync")
+            .setContentText(StrapWidgets.localized(this).getString(R.string.tracking_notification_text))
             .setSmallIcon(R.drawable.ic_stat_openstrap)
             .setOngoing(true)
             .setSilent(true)

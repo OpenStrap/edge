@@ -210,7 +210,7 @@ void main() {
 
   test('day export carries the typed rows deleteDays removes', () async {
     final db = await freshDb('day_fix_typed_rows.db');
-    await LocalDb.putCycleSymptoms(day, ['cramps']);
+    await LocalDb.toggleCycleSymptom(day, 'cramps');
     await LocalDb.putSleepOverride(
         dayId: day,
         onsetTs: dayStart - 3600,
