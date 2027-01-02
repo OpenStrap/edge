@@ -449,11 +449,12 @@ void main() {
       expect(at(5, 0), 9 * 60);
       // Tomorrow's is not tonight's.
       expect(nextMorningAlarmMin([later], DateTime(2026, 3, 6, 0, 10)), isNull);
-      // One that has rung is over.
-      expect(
-          nextMorningAlarmMin(
-              [once('2026-03-06', 3)], DateTime(2026, 3, 6, 3, 30)),
-          isNull);
+      // One that has rung keeps its place until the night turns.
+      int? two(int h, int m) => nextMorningAlarmMin(
+          [once('2026-03-06', 3), early], DateTime(2026, 3, 6, h, m));
+      expect(two(2, 0), 3 * 60);
+      expect(two(3, 30), 3 * 60);
+      expect(two(5, 0), isNull);
     });
 
     test('the night turns at five, across a month end', () {

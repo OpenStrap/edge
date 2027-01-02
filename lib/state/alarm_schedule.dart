@@ -855,13 +855,15 @@ DateTime nextNightTurn(DateTime now) => DateTime(now.year, now.month,
 
 /// Minute of day of the first enabled alarm of the morning that ends the night
 /// ahead (midnight to noon), or null. Narrower than [alarmsExpectTonight]: an
-/// alarm later today, for a nap or a pill, does not end the night ahead.
+/// alarm later today, for a nap or a pill, does not end the night ahead. One
+/// that has rung keeps its place until [nextNightTurn], so the answer changes
+/// only there.
 int? nextMorningAlarmMin(List<AlarmItem> alarms, DateTime now) {
   final turn = nextNightTurn(now);
   // Strictly after its start: step back to keep an alarm at 00:00 itself.
   final midnight = DateTime(turn.year, turn.month, turn.day)
       .subtract(const Duration(milliseconds: 1));
-  final at = nextAlarmHit(alarms, midnight.isAfter(now) ? midnight : now)?.at;
+  final at = nextAlarmHit(alarms, midnight)?.at;
   if (at == null || !at.isBefore(DateTime(turn.year, turn.month, turn.day, 12))) {
     return null;
   }
