@@ -3807,6 +3807,14 @@
   },
   "guideTapOneOf": "eins antippen",
   "guideExpandAccordion": "{title} aufklappen",
+  "settingsSleepStagesV2Title": "Neue Schlafphasen",
+  "@settingsSleepStagesV2Title": {
+    "description": "Title of the switch that turns on the newer light / deep / REM split."
+  },
+  "settingsSleepStagesV2Sub": "Experimentell. Teilt Leicht-, Tief- und REM-Schlaf neu ein.",
+  "@settingsSleepStagesV2Sub": {
+    "description": "Line under the newer sleep stages switch in Settings."
+  },
   "settingsSleepHmmRowTitle": "Experimentelles Schlaf-Staging (HMM)",
   "@settingsSleepHmmRowTitle": {
     "description": "Title of the experimental HMM sleep staging toggle in Settings."

@@ -54,7 +54,7 @@ const _mustTravel = {
   // Settings › Vitals only: the user's choice, restored with the rest.
   'ui.vitals_only',
   'ui.whats_new_seen_version', 'ui.year_wrap_watched',
-  'sleep.bedtime_guard_enabled', 'sleep_hmm_stages',
+  'sleep.bedtime_guard_enabled', 'sleep_hmm_stages', 'sleep_stages_v2',
   'rough_night.ask', 'rough_night.dismissed', 'rough_night.no_drink',
   // What the user stopped and when: their own entry, kept on a new phone.
   'quit.kind', 'quit.date',
@@ -159,9 +159,8 @@ const _indirectKeys = <String, List<String>>{
   'lib/health/health_import_state.dart:what.key': [
     'health_import_profile_at', 'health_import_workouts_at'],
   'lib/notify/notification_prefs.dart:_kBatteryLevels': ['notif_battery_levels'],
-  'lib/state/app_state.dart:key': ['band.hr_broadcast.AA:BB'],
   'lib/state/app_state.dart:_kHealthSync': ['health_sync'],
-  'lib/state/app_state.dart:kSleepHmmStagesPref': ['sleep_hmm_stages'],
+  'lib/state/app_state.dart:key': ['sleep_hmm_stages', 'sleep_stages_v2', 'band.hr_broadcast.AA:BB'],
   'lib/state/app_state.dart:kHabitRemindersKey': ['habit_reminders'],
   'lib/sync/paired_device.dart:_kWornOn': ['paired_worn_on'],
   'lib/sync/paired_device.dart:_kBandSince': ['paired_band_since'],

@@ -248,6 +248,7 @@ const Map<String, String> kPrefTypes = {
   'integration_weather_on': 'bool',
   'sleep.bedtime_guard_enabled': 'bool',
   'sleep_hmm_stages': 'bool',
+  'sleep_stages_v2': 'bool',
   'theme_choice': 'string',
   'ui.shell_tab': 'int',
   'ui.shell_tab.v2': 'int',
@@ -474,6 +475,15 @@ Future<ImportSummary> restoreBackupPrefs(String path, Map<String, int> counts, {
         }
         if (!ok) throw StateError('Could not restore preference $key');
         written.add(key);
+      }
+      // One sleep stager at a time. This phone's own choice wins over the
+      // backup's, as for any other setting; otherwise the newer one.
+      const hmm = 'sleep_hmm_stages', v2 = 'sleep_stages_v2';
+      if (prefs.get(hmm) == true && prefs.get(v2) == true) {
+        final key = written.contains(v2) && !written.contains(hmm) ? v2 : hmm;
+        if (!await prefs.setBool(key, false)) {
+          throw StateError('Could not restore preference $key');
+        }
       }
     }
     final needs = <String>[];
